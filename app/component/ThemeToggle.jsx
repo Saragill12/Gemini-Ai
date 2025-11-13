@@ -3,7 +3,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/app/component/ui/popover";
+} from "@/components/ui/popover";
 import { Context } from "@/app/context/ContextProvider";
 
 const ThemeToggle = () => {

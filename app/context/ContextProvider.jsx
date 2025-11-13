@@ -1,78 +1,72 @@
 "use client";
+import runChat from '@/lib/gemini';
 import React, { createContext, useState } from "react";
 
 export const Context = createContext();
-
 const ContextProvider = ({ children }) => {
   const [theme, setTheme] = useState("dark");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState([]);
   const [recentPrompts, setRecentPrompts] = useState("");
   const [displayResult, setDisplayResult] = useState(false);
-
   const [prevPrompts, setPrevPrompts] = useState([]);
 
-  const toggle = () => setTheme((prev) => (prev === "light" ? "dark" : "light"));
-
-  const submit = async (e) => {
-    if (e) e.preventDefault();
-    if (!input.trim()) return;
-
+  const paragraphDelay = (index, newWord) => {
+    setTimeout(() => {
+      setResult((prev) => prev + newWord);
+    }, 70 * index);
+  };
+  const submit = async (prompt) => {
     setLoading(true);
+    setResult("");
     setDisplayResult(true);
     setRecentPrompts(input);
 
-    setPrevPrompts((prev) => [...prev, { type: "user", text: input }]);
-
-    try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ prompt: input }),
-      });
-
-      if (!res.ok) throw new Error(`API error: ${res.status}`);
-
-      const data = await res.json();
-      const response = data.response || data.text || "No response";
-
-      const boldResponse = response.split("**");
-      let formatted = "";
-      for (let i = 0; i < boldResponse.length; i++) {
-        formatted += i % 2 ? `<b>${boldResponse[i]}</b>` : boldResponse[i];
-      }
-      const withBreaks = formatted.replace(/\n/g, "<br/>");
-
-      setPrevPrompts((prev) => [...prev, { type: "ai", text: withBreaks }]);
-
-    } catch (err) {
-      console.error(err);
-      setPrevPrompts((prev) => [...prev, { type: "ai", text: "⚠️ Failed to fetch response." }]);
-    } finally {
-      setInput("");
-      setLoading(false);
+    if (input && prompt) {
+      setPrevPrompts((prev) => [...prev, input]);
     }
+    const response = input ? await runChat(input) : await runChat(prompt);
+    const boldResponse = response.split("**");
+    let newArray = "";
+    for (let i = 0; i < boldResponse.length; i++) {
+      if (i === 0 || i % 2 !== 1) {
+        newArray += boldResponse[i];
+      } else {
+        newArray += "<b>" + boldResponse[i] + "</b>";
+      }
+    }
+    let newRes = newArray.split("*").join("</br>");
+    let newRes2 = newRes.split(" ");
+
+    for (let i = 0; i < newRes2.length; i++) {
+      const newWord = newRes2[i];
+      paragraphDelay(i, newWord + " ");
+    }
+    setLoading(false);
+    setInput("");
   };
 
+  const toggle = () => {
+    setTheme(theme === "light" ? "dark" : "light");
+  };
+  const contextValue = {
+    theme,
+    toggle,
+    submit,
+    setInput,
+    input,
+    result,
+    loading,
+    displayResult,
+    recentPrompts,
+    setRecentPrompts,
+    setPrevPrompts,
+    prevPrompts,
+    setDisplayResult,
+  };
   return (
-    <Context.Provider
-      value={{
-        theme,
-        toggle,
-        submit,
-        input,
-        setInput,
-        loading,
-        displayResult,
-        recentPrompts,
-        setRecentPrompts,
-        prevPrompts,
-        setPrevPrompts,
-        setDisplayResult,
-      }}
-    >
+    <Context.Provider value={contextValue}>
       <div className={theme}>{children}</div>
     </Context.Provider>
   );
